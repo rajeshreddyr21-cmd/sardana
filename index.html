@@ -458,9 +458,9 @@
 </div></section>
 
 <section class="vsec exp" id="explainer"><div class="card" style="display:block">
-  <div class="vtxt" style="margin-bottom:12px"><h2>Animated explainer · about 1½ minutes</h2><h3>See how sound becomes an alert</h3></div>
+  <div class="vtxt" style="margin-bottom:12px"><h2>Animated explainer · about 25 seconds</h2><h3>See how sound becomes an alert</h3></div>
   <div class="stage" id="xs"><canvas id="xc" width="960" height="540"></canvas><div class="cap" id="xcap"></div><div class="big" id="xbig"><span>▶</span></div></div>
-  <div class="ctl"><button id="xp">▶ Play</button><button class="g" id="xr">↺ Restart</button><input type="range" id="xt" min="0" max="90" step="0.1" value="0"><span class="tl" id="xl">0:00 / 1:30</span><label><input type="checkbox" id="xv"> Voice</label></div>
+  <div class="ctl"><button id="xp">▶ Play</button><button class="g" id="xr">↺ Restart</button><input type="range" id="xt" min="0" max="25" step="0.1" value="0"><span class="tl" id="xl">0:00 / 0:25</span><label><input type="checkbox" id="xv"> Voice</label></div>
   <div class="steps" id="xst"><span>1 · Sounds</span><span>2 · Missed</span><span>3 · Listen</span><span>4 · Pitches</span><span>5 · AI</span><span>6 · Alert</span></div>
 </div></section>
 <footer>
@@ -1474,14 +1474,14 @@ function rtHide(){ document.getElementById('rt').className=''; }
 </script>
 <script>
 (function(){
-  var cv=document.getElementById('xc'), g=cv.getContext('2d'), W=960, H=540, TOTAL=90;
+  var cv=document.getElementById('xc'), g=cv.getContext('2d'), W=960, H=540, TOTAL=25;
   var SC=[
-   {t:0, cap:'Every day, important sounds happen around us: sirens, alarms, doorbells.', say:'Every day, important sounds happen around us. Sirens, alarms and doorbells.'},
-   {t:15,cap:'But many people cannot hear them, so they can miss a warning.', say:'But many people cannot hear them, so they can miss a warning.'},
-   {t:30,cap:'Step 1 · Listen: the microphone turns air vibrations into numbers.', say:'Step one, listen. The microphone turns air vibrations into numbers.'},
-   {t:45,cap:'Step 2 · Split the sound into low, medium and high pitches.', say:'Step two. The sound is split into low, medium and high pitches.'},
-   {t:60,cap:'Step 3 · The AI compares the pattern with 521 sounds it has learned.', say:'Step three. The AI compares the pattern with five hundred and twenty one sounds it has learned.'},
-   {t:75,cap:'Step 4 · Alert: a flash, a message or a vibration. Now you can see sound!', say:'Step four, alert. A flash, a message, or a vibration. Now you can see sound.'}];
+   {t:0, cap:'Important sounds happen around us: sirens, alarms, doorbells.', say:'Important sounds happen around us. Sirens, alarms and doorbells.'},
+   {t:4, cap:'But some people cannot hear them, so a warning can be missed.', say:'But some people cannot hear them, so a warning can be missed.'},
+   {t:8, cap:'1 · Listen: the microphone turns sound into numbers.', say:'One. Listen. The microphone turns sound into numbers.'},
+   {t:12,cap:'2 · Split the sound into low and high pitches.', say:'Two. Split the sound into low and high pitches.'},
+   {t:17,cap:'3 · The AI matches it with 521 learned sounds.', say:'Three. The AI matches it with five hundred twenty one learned sounds.'},
+   {t:21,cap:'4 · Alert: flash, message or vibration. You can see sound!', say:'Four. Alert. Flash, message or vibration. Now you can see sound.'}];
   var T=0, playing=false, last=0, sceneNow=-1;
   var $=function(i){return document.getElementById(i)};
   function sceneOf(t){ var k=0; for(var i=0;i<SC.length;i++) if(t>=SC[i].t) k=i; return k; }
@@ -1501,7 +1501,7 @@ function rtHide(){ document.getElementById('rt').className=''; }
     g.textAlign='center';
     if(k===0){ title('1 · Sounds around us');
       g.fillStyle='#0f172a'; g.fillRect(0,400,W,140); g.fillStyle='rgba(255,255,255,.4)'; for(var i=0;i<8;i++) g.fillRect(((i*140-(t*60)%140)),462,70,6);
-      var ax=-260+(lt/15)*1000; rings(ax+250,300,t,3,170,'rgba(252,165,165,A)'); ambulance(ax,310);
+      var ax=-260+(lt/4)*1000; rings(ax+250,300,t,3,170,'rgba(252,165,165,A)'); ambulance(ax,310);
       person(790,300,1,true); g.fillStyle='rgba(255,255,255,.9)'; g.font='28px sans-serif'; g.fillText('♪ ♫',790,230); }
     else if(k===1){ title('2 · A warning that is missed');
       person(620,260,1.25,false); g.fillStyle='#fde68a'; g.beginPath(); g.arc(578,262,9,0,6.3); g.fill();
@@ -1523,7 +1523,7 @@ function rtHide(){ document.getElementById('rt').className=''; }
       var L=[[3,170],[5,250],[5,360],[3,470]], nodes=[]; L.forEach(function(l,li){ var a=[]; for(var j=0;j<l[0];j++) a.push([l[1]*1.0+0, 150+(j+.5)*(300/l[0])]); nodes.push(a); });
       g.lineWidth=1.2; for(var li=0;li<3;li++) nodes[li].forEach(function(a,ai){ nodes[li+1].forEach(function(b,bi){ var pul=.5+.5*Math.sin(t*3-li*1.3+ai+bi); g.strokeStyle='rgba(96,165,250,'+(.15+.35*pul)+')'; g.beginPath(); g.moveTo(a[0],a[1]); g.lineTo(b[0],b[1]); g.stroke(); }); });
       nodes.forEach(function(col,li){ col.forEach(function(nd,j){ var pul=.5+.5*Math.sin(t*3-li*1.3+j); g.fillStyle='rgba(34,211,238,'+(.45+.55*pul)+')'; g.beginPath(); g.arc(nd[0],nd[1],13,0,6.3); g.fill(); }); });
-      var pr=Math.min(1,lt/5), res=[['🚨 Siren',92,'#ef4444'],['🐕 Dog',5,'#f59e0b'],['🗣️ Speech',3,'#64748b']];
+      var pr=Math.min(1,lt/3), res=[['🚨 Siren',92,'#ef4444'],['🐕 Dog',5,'#f59e0b'],['🗣️ Speech',3,'#64748b']];
       g.textAlign='left'; res.forEach(function(r,i){ var y=190+i*80; g.font='700 22px sans-serif'; g.fillStyle='#fff'; g.fillText(r[0],600,y); g.fillStyle='rgba(255,255,255,.15)'; rr(600,y+12,300,18,9); g.fill(); g.fillStyle=r[2]; rr(600,y+12,Math.max(8,300*r[1]/100*pr),18,9); g.fill(); g.font='700 18px sans-serif'; g.fillStyle='#e2e8f0'; g.fillText(Math.round(r[1]*pr)+'%',860,y); }); g.textAlign='center';
       g.font='600 18px sans-serif'; g.fillStyle='#bfdbfe'; g.fillText('Best guess = highest confidence',750,105); }
     else { title('6 · Alert you can see');
