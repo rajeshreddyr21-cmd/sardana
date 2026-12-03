@@ -1,0 +1,936 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>AI-Powered Environmental Sound Awareness System</title>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    :root{--bg:#eef4ff;--card:#fff;--txt:#0f172a;--mut:#475569;--acc:#2563eb;--crit:#dc2626;--note:#d97706;--ok:#16a34a;--edge:#cbd5e1}
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:'Segoe UI',system-ui,sans-serif;background:linear-gradient(160deg,#eef4ff,#e0ecff 60%,#f3f0ff);color:var(--txt);min-height:100vh;display:flex;flex-direction:column}
+    header{background:#fff;border-bottom:1px solid var(--edge);padding:14px 24px;display:flex;align-items:center;justify-content:space-between;box-shadow:0 2px 10px rgba(0,0,0,.06);position:sticky;top:0;z-index:10}
+    .brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:16px}
+    .brand svg{stroke:var(--acc);flex-shrink:0}
+    .pill{padding:6px 14px;border-radius:99px;font-size:13px;font-weight:600;color:var(--acc);background:#eff6ff;border:1px solid #bfdbfe;white-space:nowrap}
+    main{flex:1;display:grid;grid-template-columns:1.55fr 1fr;gap:18px;padding:18px;max-width:1400px;margin:0 auto;width:100%}
+    @media(max-width:920px){main{grid-template-columns:1fr}.brand{font-size:14px}}
+    .card{background:var(--card);border:1px solid var(--edge);border-radius:16px;box-shadow:0 4px 18px rgba(30,64,175,.1);padding:22px}
+    .hero{display:flex;flex-direction:column;gap:12px}
+    .hero[data-sev=critical]{border-color:var(--crit);background:#fef2f2}
+    .hero[data-sev=notice]{border-color:var(--note);background:#fffbeb}
+    .eyebrow{font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--mut)}
+    h1{font-size:clamp(28px,5vw,48px);font-weight:700;line-height:1.1}
+    .meter{height:11px;background:#dbe5f5;border-radius:9px;overflow:hidden}
+    #bar{height:100%;width:0;background:var(--acc);border-radius:9px;transition:width .35s}
+    .hero[data-sev=critical] #bar{background:var(--crit)}
+    .hero[data-sev=notice] #bar{background:var(--note)}
+    .sub{color:var(--mut);font-size:15px}.sub b{color:var(--txt);font-size:19px}
+    .pipe{display:flex;flex-wrap:wrap;gap:6px}
+    .pipe span{padding:5px 11px;border-radius:99px;font-size:12px;font-weight:600;color:var(--mut);background:#f1f5f9;border:1px solid var(--edge)}
+    .pipe span.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+    .why{padding:11px 15px;border-radius:12px;background:#f8fafc;border:1px solid var(--edge);border-left:5px solid var(--acc);font-size:14.5px;line-height:1.45;min-height:48px}
+    .vizwrap{height:150px;background:#f8fafc;border:1px solid var(--edge);border-radius:12px;position:relative;overflow:hidden}
+    #viz{position:absolute;inset:0;width:100%;height:100%}
+    .row{display:flex;flex-wrap:wrap;gap:10px;margin-top:4px}
+    .btn{padding:11px 18px;border-radius:10px;border:none;background:var(--acc);color:#fff;font-weight:700;font-size:14.5px;cursor:pointer;transition:filter .15s}
+    .btn:hover{filter:brightness(1.1)}.btn:disabled{opacity:.55;cursor:not-allowed}
+    .btn.live{background:var(--crit)}.btn.ghost{background:#e2e8f0;color:var(--txt)}
+    .side{display:flex;flex-direction:column;gap:14px}
+    .tabs{display:flex;gap:6px}
+    .tabs button{flex:1;padding:9px;border-radius:10px;border:1px solid var(--edge);background:#f1f5f9;color:var(--mut);font-weight:700;cursor:pointer;font-size:13.5px}
+    .tabs button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+    .pane{display:none;flex-direction:column;gap:11px;margin-top:12px}.pane.show{display:flex}
+    h2{font-size:12.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--mut)}
+    label{display:flex;flex-direction:column;gap:6px;font-weight:600;color:var(--mut);font-size:13.5px}
+    input[type=range]{accent-color:var(--acc);width:100%}
+    #log{list-style:none;max-height:260px;overflow:auto;display:flex;flex-direction:column;gap:7px}
+    #log li{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;padding:9px 12px;border-radius:11px;background:#f1f5f9;border:1px solid var(--edge);font-size:14px}
+    #log em{grid-column:2;font-style:normal;color:var(--mut);font-size:12.5px}
+    .chip{grid-row:span 2;align-self:center;font-size:10.5px;padding:3px 8px;border-radius:99px;text-transform:uppercase;font-weight:700;color:#fff}
+    .chip.critical{background:var(--crit)}.chip.notice{background:var(--note)}.chip.info{background:#64748b}
+    .learn ol,.learn ul{padding-left:18px;line-height:1.65;color:var(--mut);font-size:14px}.learn b{color:var(--txt)}
+    details{padding:9px 13px;border-radius:10px;background:#f1f5f9;border:1px solid var(--edge);margin-bottom:5px;font-size:13.5px}
+    summary{cursor:pointer;font-weight:700;color:var(--txt)}
+    footer{text-align:center;padding:11px;color:var(--mut);font-size:12.5px;border-top:1px solid var(--edge);background:#fff}
+    .banner{position:fixed;top:68px;left:50%;transform:translateX(-50%) translateY(-140%);padding:11px 24px;border-radius:12px;font-weight:700;font-size:14.5px;z-index:50;transition:transform .4s;border:2px solid;max-width:90vw;text-align:center}
+    .banner.show{transform:translateX(-50%) translateY(0)}
+    .banner[data-sev=critical]{background:var(--crit);color:#fff;border-color:var(--crit)}
+    .banner[data-sev=notice]{background:#fef3c7;border-color:var(--note);color:#92400e}
+    body.flash::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:40;box-shadow:inset 0 0 0 6px var(--crit),inset 0 0 110px rgba(220,38,38,.4);animation:fl .55s ease-in-out 3}
+    @keyframes fl{50%{opacity:.2}}
+    .script-box{background:#f0fdf4;border:1px solid #86efac;border-radius:12px;padding:14px;font-size:13.5px;line-height:1.55;color:#166534;max-height:560px;overflow:auto}
+    .script-box h3{margin-bottom:8px;color:#15803d;font-size:15px}
+    .script-box p{margin-bottom:10px}
+    .status{font-size:13px;padding:8px 12px;border-radius:8px;background:#f1f5f9;border:1px solid var(--edge);color:var(--mut)}
+  .script-box details{background:#fff;border-color:#bbf7d0}.script-box summary{color:#15803d}
+  .tag{font-size:11px;background:#dcfce7;border-radius:99px;padding:2px 8px;margin-left:6px}
+  .script-box ul{padding-left:18px;margin:6px 0}.cue{color:#0369a1;font-style:italic}
+  ol.learn,ul.learn{padding-left:22px;line-height:1.65;color:var(--mut);font-size:14px}
+  details{line-height:1.55}details ol.learn{margin:6px 0 10px}
+  .calc{flex:1 1 100%;display:flex;flex-direction:column;gap:8px}
+  .cg{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+  .cg div{background:#f8fafc;border:1px solid var(--edge);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:1px}
+  .cg b{font-size:19px}.cg span{font-weight:600;font-size:12.5px}.cg small{color:var(--mut);font-size:11.5px;line-height:1.35}
+  .fld{width:100%;padding:9px;border-radius:8px;border:1px solid var(--edge);font:inherit;background:#fff}
+  .tbox{text-align:center;padding:14px;border-radius:12px;background:#f8fafc;border:1px solid var(--edge);min-height:150px;line-height:1.5}
+  .rs{padding:9px 12px;border-radius:10px;background:#f1f5f9;border:1px solid var(--edge);font-size:13.5px;line-height:1.6;margin-bottom:6px}
+  #v3{height:auto;aspect-ratio:1/1;width:100%;max-width:880px;margin:0 auto}
+  @media (min-width:1000px) and (min-height:620px){
+    body{height:100vh;overflow:hidden}
+    header{padding:8px 20px}
+    main{min-height:0;grid-template-columns:minmax(0,1.7fr) minmax(400px,1fr);grid-template-rows:minmax(0,1fr);max-width:none;padding:10px 12px;gap:12px}
+    footer{display:none}
+    .hero{min-height:0;padding:12px 16px;gap:7px}
+    .hero h1{font-size:clamp(24px,3vw,36px)}
+    .hero .why{min-height:0;padding:6px 12px;font-size:13.5px}
+    #v3{flex:1;min-height:150px;aspect-ratio:auto;max-width:none;margin:0}
+    .hero .btn{padding:7px 12px;font-size:13px}.hero .row{margin-top:0;gap:6px}
+    .side{min-height:0;overflow:hidden;gap:10px}
+    .side>.card{padding:10px}
+    .side>.card:last-child{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+    .side>.card:last-child .pane.show{flex:1;min-height:0;overflow:auto}
+    .vcard{display:grid!important;grid-template-columns:1fr 1fr;gap:8px!important}.vcard .vizwrap{height:72px!important}
+    .cg{grid-template-columns:repeat(3,1fr);gap:5px}@media (max-height:800px){.cg small{display:none}}.cg div{padding:4px 8px}.cg b{font-size:14px}.cg span{font-size:11px}.cg small{font-size:10px;line-height:1.25}
+    #log,.script-box{max-height:none}
+  }
+  .tm{font-size:13px;padding:7px 12px;margin:6px 0}.tm.late{background:var(--crit);color:#fff}
+  </style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2.4" stroke-linecap="round"><path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"/></svg>
+    AI-Powered Environmental Sound Awareness
+  </div>
+  <div class="pill" id="engine">Engine: starting...</div>
+</header>
+
+<main>
+  <section class="card hero" id="hero" data-sev="info">
+    <p class="eyebrow">Now hearing</p>
+    <h1 id="label">Not listening</h1>
+    <div class="meter"><div id="bar"></div></div>
+    <p class="sub"><b id="conf">0%</b> confidence <span id="top"></span></p>
+    <div class="pipe" id="pipe">
+      <span>1 Microphone</span><span>2 1-sec audio</span><span>3 Spectrum</span><span>4 AI model</span><span>5 Severity + alert</span>
+    </div>
+    <p class="why" id="why">Click <b>Start listening</b> and allow the microphone when the browser asks. Or try the <b>Guided demo</b> (no mic needed).</p>
+    <div class="vizwrap" id="v3" style="background:radial-gradient(#13245c,#050a1f);border-color:#1e3a8a"><canvas id="cv3" style="position:absolute;inset:0;width:100%;height:100%"></canvas><span class="eyebrow" style="position:absolute;left:12px;top:8px;color:#93c5fd">3D sound waves</span><button id="fs" class="btn ghost" style="position:absolute;right:10px;top:8px;padding:6px 10px;font-size:12px">⛶ Full screen</button><span style="position:absolute;left:12px;bottom:8px;color:#93c5fd;font-size:12px;line-height:1.45">Height = loudness at each pitch<br>Ring = overall loudness<br>Colour = alert level</span><span id="v3l" style="position:absolute;right:12px;bottom:8px;color:#fde68a;font-weight:700;font-size:15px"></span></div>
+    <div class="row">
+      <button class="btn" id="toggle">Start listening</button>
+      <button class="btn ghost" id="demo">Guided demo</button>
+      <button class="btn ghost" id="test">Test alert</button>
+    </div>
+    <p class="eyebrow" style="margin-top:6px">Sound tester: real AI on sounds, no mic needed</p>
+    <div class="row">
+      <button class="btn ghost" data-s="siren">🚨 Siren</button>
+      <button class="btn ghost" data-s="alarm">🔥 Smoke alarm</button>
+      <button class="btn ghost" data-s="bell">🔔 Doorbell</button>
+      <button class="btn ghost" data-s="knock">🚪 Knock</button>
+      <button class="btn ghost" data-s="glass">🥂 Glass</button>
+      <button class="btn ghost" data-s="dog">🐕 Dog bark</button>
+      <button class="btn ghost" data-s="horn">🚗 Car horn</button>
+      <button class="btn ghost" data-s="phone">📞 Phone ring</button>
+      <button class="btn ghost" data-s="whistle">😗 Whistle</button>
+      <button class="btn ghost" data-s="clap">👏 Clap</button>
+      <button class="btn ghost" data-s="speech">🗣️ Speech</button>
+      <button class="btn ghost" data-s="cat">🐈 Cat meow</button>
+      <button class="btn ghost" data-s="horse">🐴 Horse neigh</button>
+      <label class="btn ghost" style="cursor:pointer">📁 Analyze audio file<input type="file" id="file" accept="audio/*" hidden></label>
+      <button class="btn ghost" id="retry" style="display:none">↻ Reload AI model</button>
+    </div>
+    <div class="status" id="status">Model status: loading...</div>
+  </section>
+
+  <aside class="side">
+    <div class="card vcard" style="display:flex;flex-direction:column;gap:8px"><div class="vizwrap"><canvas id="viz"></canvas><span class="eyebrow" style="position:absolute;right:12px;top:6px">Frequency graph: low to high pitch</span></div><div class="vizwrap" style="height:95px"><canvas id="wv" style="position:absolute;inset:0;width:100%;height:100%"></canvas><span class="eyebrow" style="position:absolute;left:12px;top:6px">Raw waveform: what the microphone hears</span></div></div>
+    <div class="card" style="padding:12px"><div class="calc"><h2>Live calculations (3 times per second)</h2><div class="cg">
+      <div><b id="s-db">– dB</b><span>Loudness</span><small>√(average of sample²) of the last 1 second</small></div>
+      <div><b id="s-pk">0%</b><span>Peak level</span><small>largest sample in the last 1 second</small></div>
+      <div><b id="s-hz">– Hz</b><span>Dominant pitch</span><small>strongest bar of the spectrum (FFT)</small></div>
+      <div><b id="s-ct">– Hz</b><span>Brightness</span><small>weighted average pitch of the spectrum</small></div>
+      <div><b id="s-zc">0 /s</b><span>Zero crossings</span><small>how often the wave crosses zero: high = hissy, high sound</small></div>
+      <div><b id="s-ai">–</b><span>AI best guess</span><small>YAMNet top class and confidence</small></div>
+      <div><b id="s-ms">–</b><span>AI speed</span><small>time for one 1-second analysis</small></div>
+    </div></div></div>
+    <div class="card">
+      <nav class="tabs">
+        <button data-t="log" class="on">Alerts</button>
+        <button data-t="learn">Learn</button>
+        <button data-t="test">Test</button>
+        <button data-t="script">Script</button>
+      </nav>
+
+      <div class="pane show" id="p-log">
+        <label>Alert threshold <b id="thrv">40%</b>
+          <input type="range" id="thr" min="0.2" max="0.9" step="0.05" value="0.4">
+        </label>
+        <h2>Alert history</h2>
+        <ul id="log"><li style="display:block;color:var(--mut)">No alerts yet</li></ul>
+        <div class="row"><button class="btn ghost" id="clr">Clear</button></div>
+      </div>
+
+      <div class="pane" id="p-learn">
+        <h2>How it works (CSE 1st Year)</h2>
+        <ol class="learn">
+          <li><b>Microphone</b> captures live sound</li>
+          <li>We keep the newest <b>1 second</b> of audio</li>
+          <li>A <b>spectrum</b> shows energy at different pitches</li>
+          <li>The <b>AI model (YAMNet)</b> compares with 521 sound classes</li>
+          <li>Result gets a <b>severity</b>: Critical / Notice / Info</li>
+        </ol>
+        <h2 style="margin-top:12px">Important terms</h2>
+        <details open><summary>YAMNet</summary>Google’s AI model trained on AudioSet. It can recognize 521 different sounds (siren, dog bark, glass breaking, speech, etc.).</details>
+        <details><summary>Confidence</summary>How sure the AI is (0% – 100%). Higher number = more confident.</details>
+        <details><summary>Severity</summary><b>Critical</b> = dangerous (siren, glass, scream)<br><b>Notice</b> = useful (doorbell, dog, knock)<br><b>Info</b> = normal background</details>
+        <details open><summary>How sound becomes waves</summary>
+          <ol class="learn"><li>Sound is <b>air vibrating</b>.</li><li>The microphone turns it into numbers: <b>16,000 per second</b>. Drawn as a line, this is the <b>waveform</b>.</li><li>A maths step (FFT) splits the waveform into pitches: the <b>spectrum</b> bars.</li><li>The 3D view stacks the spectrum over time.</li><li>YAMNet compares the pattern with 521 learned sounds.</li></ol>
+          <b>Why useful:</b> every sound has its own wave fingerprint. Siren = smooth rising and falling line. Knock = sharp spike that fades. Dog = short bursts. Speech = changing bands. The AI learns these patterns.</details>
+        <details><summary>All detectable sounds (<span id="lc">521</span>)</summary><input id="lq" placeholder="Search: horse, cat, glass..." style="width:100%;padding:8px;border-radius:8px;border:1px solid var(--edge);margin:6px 0"><div id="ll" style="max-height:170px;overflow:auto">Loading names...</div></details>
+        <details><summary>Sounds it can detect</summary><b>Critical:</b> siren, ambulance, police, fire or smoke alarm, car horn, glass breaking, explosion, gunshot, scream, shout, baby cry.<br><b>Notice:</b> doorbell, knock, dog, cat, phone ring, whistle, thunder, beep, cough.<br><b>Info:</b> speech, music, clapping, vehicles, wind, water, silence and the rest of the 521 classes.</details>
+        <details><summary>3D sound waves</summary>Each row of the 3D landscape is one moment of the spectrum. Height = loudness at that pitch. Rows move backward as time passes. Colour: blue = info, amber = notice, red = critical. The ring pulses with loudness. When a dog, car, cat, horse, bell, siren, phone, person and more is detected, its 3D model comes toward you.</details>
+        <details><summary>Privacy</summary>All processing happens inside your browser. No audio is uploaded anywhere.</details>
+      </div>
+
+      <div class="pane" id="p-test">
+        <h2>Test mode: 4 rounds</h2>
+        <p class="learn" style="font-size:13.5px;color:var(--mut);line-height:1.5">Each tester gets 4 random sounds. Make or play the sound and the AI must detect it. After 4 rounds you get a score. Every tester is saved separately below.</p>
+        <label>Tester name<input id="tn" class="fld" placeholder="e.g. Member 1"></label>
+        <label>Mode<select id="tm" class="fld"><option value="live">Live mic: make or play the sound yourself</option><option value="auto">Auto: the system plays the sound</option></select></label>
+        <div class="row"><button class="btn" id="tgo">Start 4-round test</button><button class="btn ghost" id="tx">Cancel</button><button class="btn ghost" id="tc">Clear results</button></div>
+        <div class="tbox" id="tr">Press <b>Start</b>. Each round gives you 3 seconds to get ready and 10 seconds to make the sound.</div>
+        <h2>Results (each tester separate)</h2>
+        <div id="th"><span style="color:var(--mut)">No tests yet</span></div>
+      </div>
+
+      <div class="pane" id="p-script">
+        <div class="script-box">
+          <h3>Presentation Script – 4 members (~7 min)</h3>
+          <p class="cue">Replace [Name] with your names. Open the page once with internet BEFORE presenting, use Chrome.</p>
+          <p><b>Timeline:</b> Member 1 0:00–0:30 → Member 2 0:30–3:30 → Member 3 3:30–6:00 → Member 4 6:00–6:30. Use the ⏱ timer button inside each part.</p>
+
+          <details open><summary>1. Introduction <span class="tag">0:00–0:30 · SHORT</span></summary><button class="btn ghost tm" data-sec="30">⏱ Start 0:30 timer</button>
+          <p>“Good morning everyone. We are [Name 1, 2, 3, 4] from CSE first year.<br>
+          Our project is the <b>AI-Powered Environmental Sound Awareness System</b>.<br>
+          Some people cannot hear important sounds like a siren or a doorbell. Our project listens and warns them on the screen.<br>
+          Now my friend will explain how it works.”</p></details>
+
+          <details open><summary>2. Main concept <span class="tag">0:30–3:30 · 3 min</span></summary><button class="btn ghost tm" data-sec="180">⏱ Start 3:00 timer</button>
+          <p><b>Topic 1 – Problem</b><br>“People with hearing problems, or people wearing headphones, can miss danger sounds like fire alarms, sirens or glass breaking.”</p>
+          <p><b>Topic 2 – Idea</b><br>“Our idea: the computer listens through the microphone, understands the sound using AI, and shows a coloured alert.”</p>
+          <p><b>Topic 3 – 5 steps</b>
+          <ul><li>Microphone captures the sound</li><li>We keep the latest 1 second of audio</li><li>We make a spectrum – a picture of the sound</li><li>The AI model gives the sound name</li><li>We give severity and show the alert</li></ul></p>
+          <p><b>Topic 4 – Spectrum</b><br>“The spectrum shows how much energy is in low and high pitch. A siren is one thin bright line. Speech is wide and mixed. This is how a computer 'sees' sound.”</p>
+          <p><b>Topic 4b – From sound to waves</b><br>“Sound is air vibrating. The microphone turns it into 16,000 numbers every second. Drawn as a line, this is the waveform. A maths step splits it into pitches, which gives the spectrum. Our 3D view stacks the spectrum over time. Every sound has its own wave fingerprint, so the AI can learn it.”</p>
+          <p><b>Topic 5 – AI model: YAMNet</b><br>“YAMNet is a Google AI model, trained on millions of YouTube clips (AudioSet). It knows 521 sound types. It runs in the browser using TensorFlow.js.”</p>
+          <p><b>Topic 6 – Confidence and threshold</b><br>“Confidence is how sure the AI is. If it is below our threshold, 40% by default, we ignore it, so there are fewer false alarms. The user can change it with the slider.”</p>
+          <p><b>Topic 7 – Severity</b><br>“<b>Critical</b> (red, screen flashes): siren, alarm, glass, scream.<br><b>Notice</b> (yellow): doorbell, dog, knock.<br><b>Info</b> (blue): normal sounds like speech.”</p>
+          <p><b>Topic 8 – Privacy and backup</b><br>“Audio never leaves the device. No server, no recording. If the AI cannot load, a simple analyzer still works using loudness and pitch.”</p></details>
+
+          <details open><summary>3. Testing and live demo <span class="tag">3:30–6:00 · 2.5 min</span></summary><button class="btn ghost tm" data-sec="150">⏱ Start 2:30 timer</button>
+          <p>“Now I will show it working.”</p>
+          <p><span class="cue">1. (10 sec)</span> Point to <b>Model status</b>: “YAMNet loaded ✓ – the AI is ready.”<br>
+          <span class="cue">2. (25 sec)</span> Click <b>Guided demo</b>: “It shows 6 sounds – silence, speech, doorbell, dog, siren, glass. See the colour change from blue to yellow to red.”<br>
+          <span class="cue">3. (30 sec)</span> Click <b>Siren</b>, then <b>Knock</b> in the Sound tester: “This is the real AI listening to generated sounds.”<br>
+          <span class="cue">4. (20 sec)</span> Click <b>Analyze audio file</b> and pick a real siren or dog file (keep it ready).<br>
+          <span class="cue">5. (35 sec)</span> Click <b>Start listening</b>: clap, speak, play a siren from a phone. “Watch the 3D sound waves and the spectrum move live.”<br>
+          <span class="cue">6. (30 sec)</span> Open <b>Alerts</b> tab: “Every alert is saved with time and confidence.” Move the threshold slider. Then open the <b>Test</b> tab and start a 4-round test to show the score.</p>
+          <p class="cue">If internet fails: use only Guided demo, it always works.</p></details>
+
+          <details open><summary>4. Conclusion <span class="tag">6:00–6:30 · SHORT</span></summary><button class="btn ghost tm" data-sec="30">⏱ Start 0:30 timer</button>
+          <p>“To conclude, our system detects sounds with AI and warns the user by colour and flash.<br>
+          It helps hearing-impaired people, smart homes and safety.<br>
+          It is private and real-time. In future we can add phone notifications.<br>
+          Thank you. Any questions?”</p></details>
+        </div>
+      </div>
+    </div>
+  </aside>
+</main>
+
+<footer>CSE 1st Year Project • Audio processed only in browser • YAMNet + TensorFlow.js</footer>
+<div id="banner" class="banner"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const el = {
+  hero:$('#hero'), label:$('#label'), conf:$('#conf'), bar:$('#bar'),
+  top:$('#top'), eng:$('#engine'), log:$('#log'), btn:$('#toggle'),
+  ban:$('#banner'), cv:$('#viz'), why:$('#why'), pipe:$('#pipe'),
+  demo:$('#demo'), status:$('#status')
+};
+const S = {
+  run:false, buf:new Float32Array(16000), model:null, names:[],
+  cool:{}, log:[], thr:0.4, demo:false, did:0, dm:null,
+  loading:false, fail:false, level:0, maxLevel:0, warned:false,
+  t0:0, busy:false, piping:false, st:null, ctx:null, iv:null
+};
+let an=null, fr=new Uint8Array(512), binHz=15.625, nb=512;
+const g = el.cv.getContext('2d');
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function setEngine(t){ el.eng.textContent = 'Engine: '+t; }
+function setStatus(t){ el.status.textContent = t; }
+
+const SEV = l =>
+  /\b(siren|alarm|smoke|fire|horn|honk|glass|shatter|breaking|explosion|gunshot|gunfire|scream|screaming|yell|shout|cry|crying|buzzer|emergency|ambulance|police|screech|crash)\b/i.test(l) ? 'critical' :
+  /\b(doorbell|knock|door|dog|bark|bowwow|bell|ringing|telephone|whistle|thunder|impact|cat|meow|beep|microwave|slam|cough|horse|neigh|whinny|cow|moo|sheep|goat|pig|rooster|crow|bird|chirp|tweet|growl|roar|hiss)\b/i.test(l) ? 'notice' : 'info';
+const WHY = {
+  critical:'CRITICAL: urgent or dangerous sound. Screen flashes red.',
+  notice:'NOTICE: useful everyday sound (doorbell, dog, knock).',
+  info:'INFO: normal background sound. No alert needed.'
+};
+
+async function loadClassMap(){
+  const sources = [
+    'https://cdn.jsdelivr.net/gh/tensorflow/models@master/research/audioset/yamnet/yamnet_class_map.csv',
+    'https://raw.githubusercontent.com/tensorflow/models/master/research/audioset/yamnet/yamnet_class_map.csv'
+  ];
+  for(const url of sources){
+    try{
+      const res = await fetch(url);
+      if(!res.ok) continue;
+      const text = await res.text();
+      const names = text.trim().split(/\r?\n/).slice(1).map(l => l.replace(/^\d+,[^,]+,/,'').replace(/^"|"$/g,''));
+      if(names.length > 500) return names;
+    }catch(e){ console.warn('Class map failed', url, e.message); }
+  }
+  return Array.from({length:521},(_,i)=>'Class '+i);
+}
+
+async function loadYamnet(){
+  if(S.loading || S.model) return;
+  S.loading = true; S.fail = false;
+  setEngine('loading AI model...');
+  setStatus('Model status: loading TensorFlow.js + YAMNet...');
+  try{
+    if(!window.tf) throw new Error('TensorFlow.js not loaded');
+    await tf.ready();
+    setStatus('Model status: loading class names...');
+    S.names = await loadClassMap();
+    setStatus('Model status: downloading YAMNet (~15 MB, please wait)...');
+
+    const modelUrls = [
+      ['https://tfhub.dev/google/tfjs-model/yamnet/tfjs/1',true],
+      ['https://www.kaggle.com/models/google/yamnet/tfJs/tfjs/1',true],
+      ['https://www.kaggle.com/models/google/yamnet/tfJs/tfjs/1/model.json?tfjs-format=file',false]
+    ];
+    let lastErr;
+    for(const [url,hub] of modelUrls){
+      try{
+        S.model = await tf.loadGraphModel(url, {fromTFHub:hub});
+        break;
+      }catch(e){ lastErr=e; console.warn('Model failed from',url,e.message); }
+    }
+    if(!S.model) throw lastErr || new Error('All model sources failed');
+
+    const z = tf.zeros([16000]);
+    let out = S.model.predict(z);
+    if(!Array.isArray(out)) out=[out];
+    tf.dispose([z,...out]);
+
+    lib(); setEngine('YAMNet ready');
+    setStatus('Model status: YAMNet loaded successfully ✓'); $('#retry').style.display='none';
+    toast('AI model ready – 521 sound classes available','notice');
+  }catch(e){
+    console.error('YAMNet load error:',e);
+    S.model=null; S.fail=true;
+    setEngine('Simple analyzer (offline)');
+    setStatus('Model status: AI model failed (check internet) – using simple analyzer. Demo still works.'); $('#retry').style.display='inline-block';
+    toast('AI model could not load. Using simple analyzer + Guided demo.','notice');
+  }finally{ S.loading=false; }
+}
+
+async function yam(){
+  const t0=performance.now(); const x=S.buf; let pk=0;
+  for(let i=0;i<x.length;i++){ const v=Math.abs(x[i]); if(v>pk) pk=v; }
+  const gain = pk>0.004 ? Math.max(1,Math.min(10,0.45/pk)) : 1;
+  const w=new Float32Array(x.length);
+  for(let i=0;i<x.length;i++) w[i]=x[i]*gain;
+  const t=tf.tensor1d(w);
+  let out=S.model.predict(t);
+  if(!Array.isArray(out)) out=[out];
+  const sc=out.find(o=>o.shape[o.shape.length-1]===521)||out[0];
+  const m=sc.shape.length>1 ? sc.mean(0) : sc;
+  const a=await m.data();
+  tf.dispose([t,...out,m]);
+  const idx=[...a.keys()].sort((i,j)=>a[j]-a[i]).slice(0,5);
+  let top=idx.map(i=>[S.names[i]||'?',a[i]]);
+  const R={critical:0,notice:1,info:2}; let b=0;
+  top.forEach((t,k)=>{ if(t[1]>=S.thr && R[SEV(t[0])]<R[SEV(top[b][0])]) b=k; });
+  top=[top[b],...top.filter((_,k)=>k!==b)];
+  S.ms=Math.round(performance.now()-t0); S.cnt=(S.cnt||0)+1;
+  return [top[0][0], top[0][1], top];
+}
+
+function heuristic(){
+  const x=S.buf, n=x.length;
+  let e=0,z=0,mx=0;
+  for(let i=0;i<n;i++){
+    const v=x[i]; e+=v*v;
+    if(Math.abs(v)>mx) mx=Math.abs(v);
+    if(i && (v>0)!==(x[i-1]>0)) z++;
+  }
+  const rms=Math.sqrt(e/n), zcr=z/n, crest=mx/(rms+1e-6);
+  let lo=0,hi=0,tot=0,pk=0,pi=0;
+  for(let i=0;i<nb;i++){
+    const v=fr[i]||0; tot+=v;
+    if(i*binHz<300) lo+=v; else hi+=v;
+    if(v>pk){ pk=v; pi=i; }
+  }
+  const tonal=pk/(tot/nb+1), pf=pi*binHz;
+  if(rms<0.0035) return ['Silence',0.92,[]];
+  if(tonal>6.5 && pf>550) return ['Siren or alarm (tonal sound)',Math.min(0.95,tonal/11),[]];
+  if(crest>8) return ['Impact (knock, slam, bang)',Math.min(0.9,crest/13),[]];
+  if(lo>hi*1.15) return ['Low rumble (vehicle, machinery)',0.62,[]];
+  if(zcr>0.28) return ['Broadband hiss (water, air)',0.58,[]];
+  return ['Voices or general activity',0.58,[]];
+}
+
+async function classify(){
+  if(S.busy || !S.run) return;
+  S.busy=true;
+  try{
+    let r=null;
+    if(S.model){
+      try{ r=await yam(); }
+      catch(e){
+        console.warn('YAMNet predict failed',e);
+        S.model=null; S.fail=true;
+        setEngine('Simple analyzer (offline)');
+        setStatus('Model status: prediction failed – switched to simple analyzer');
+      }
+    }
+    r = r || heuristic();
+    pipe(); show(...r);
+  }finally{ S.busy=false; }
+}
+
+async function pipe(){
+  if(S.piping) return;
+  S.piping=true;
+  const kids=[...el.pipe.children];
+  for(const x of kids){
+    kids.forEach(y=>y.classList.remove('on'));
+    x.classList.add('on');
+    await sleep(45);
+  }
+  S.piping=false;
+}
+
+const ICON=[[/siren|ambulance|police/i,'🚨'],[/alarm|smoke|fire|buzzer/i,'🔥'],[/glass|shatter/i,'🥂'],[/horn|honk|vehicle|car/i,'🚗'],[/dog|bark/i,'🐕'],[/\bcat\b|meow|purr/i,'🐈'],[/horse|neigh|whinny|clip/i,'🐴'],[/\bcow|moo|cattle/i,'🐄'],[/bird|chirp|tweet|crow|rooster|owl/i,'🐦'],[/sheep|goat|bleat/i,'🐑'],[/\bpig|oink/i,'🐖'],[/roar|growl|lion/i,'🦁'],[/rain|water|stream|drip/i,'💧'],[/wind|thunder|storm/i,'🌩️'],[/bell/i,'🔔'],[/knock|door|slam/i,'🚪'],[/phone|ring/i,'📞'],[/scream|yell|shout|cry/i,'😱'],[/speech|talk|conversation|voice|child/i,'🗣️'],[/music|sing/i,'🎵'],[/clap|applause/i,'👏'],[/whistle/i,'😗'],[/silence/i,'🤫']];
+const icon=l=>(ICON.find(i=>i[0].test(l))||[0,'🔊'])[1];
+function show(label,conf,top=[],why){
+  S.last=[label,conf]; testHit(label,conf,top);
+  const hit=conf>=S.thr, sev=hit?SEV(label):'info', pct=Math.round(conf*100);
+  el.label.textContent=(label==='Not listening'?'':icon(label)+' ')+label;
+  el.conf.textContent=pct+'%';
+  el.bar.style.width=pct+'%';
+  el.hero.dataset.sev=sev;
+  el.top.textContent = top.length>1 ? 'Also: '+top.slice(1,4).map(t=>`${t[0]} ${Math.round(t[1]*100)}%`).join(' / ') : '';
+  el.why.textContent = why || (hit ? WHY[sev] : `Confidence ${pct}% is below your threshold, so no alert.`);
+  if(window.A3&&hit) A3(label);
+  if(sev!=='info') alertIt(label,conf,sev);
+}
+
+function toast(msg,sev){
+  el.ban.textContent=msg;
+  el.ban.dataset.sev=sev;
+  el.ban.classList.add('show');
+  clearTimeout(S.tt);
+  S.tt=setTimeout(()=>el.ban.classList.remove('show'),3800);
+}
+
+function alertIt(label,conf,sev){
+  const now=Date.now();
+  if(now-(S.cool[label]||0)<4500) return;
+  S.cool[label]=now;
+  const e={time:new Date().toLocaleTimeString(),label,conf:Math.round(conf*100),sev};
+  S.log.unshift(e); render();
+  toast(label+' detected',sev);
+  if(sev==='critical'){
+    document.body.classList.add('flash');
+    setTimeout(()=>document.body.classList.remove('flash'),1700);
+  }
+}
+
+function render(){
+  el.log.innerHTML = S.log.slice(0,35).map(e=>
+    `<li><span class="chip ${e.sev}">${e.sev}</span><b>${e.label.replace(/[<>&]/g,'')}</b><em>${e.conf}% • ${e.time}</em></li>`
+  ).join('') || '<li style="display:block;color:var(--mut)">No alerts yet</li>';
+}
+
+function draw(){
+  const dpr=devicePixelRatio||1, cv=el.cv;
+  const w=Math.max(10,Math.round(cv.clientWidth*dpr)), h=Math.max(10,Math.round(cv.clientHeight*dpr));
+  if(cv.width!==w||cv.height!==h){ cv.width=w; cv.height=h; }
+  g.clearRect(0,0,w,h);
+  const n=64, bw=w/n, pad=16*dpr, ah=Math.max(10,h-pad), span=nb*0.9;
+  for(let i=0;i<n;i++){
+    const idx=Math.min(nb-1,Math.floor(Math.pow(i/n,1.55)*span));
+    const v=Math.min(1,(fr[idx]||0)/255);
+    const bh=Math.max(3*dpr, v*ah*0.94);
+    g.fillStyle=`hsla(${205+i*1.25},85%,45%,${0.35+v*0.6})`;
+    const x=i*bw+bw*0.18, y=ah-bh, bwid=bw*0.64;
+    g.beginPath();
+    if(g.roundRect) g.roundRect(x,y,bwid,bh,bw*0.28); else g.rect(x,y,bwid,bh);
+    g.fill();
+  }
+  if(S.run){
+    const lv=Math.min(1,Math.sqrt(S.level)*13);
+    g.fillStyle='#e2e8f0'; g.fillRect(8*dpr,7*dpr,105*dpr,7*dpr);
+    g.fillStyle=lv>0.82?'#dc2626':'#16a34a'; g.fillRect(8*dpr,7*dpr,105*dpr*lv,7*dpr);
+    g.fillStyle='#475569'; g.font=`${10.5*dpr}px Segoe UI`; g.textAlign='left'; g.textBaseline='top';
+    g.fillText('Mic',118*dpr,5*dpr);
+  }
+}
+
+function resetView(){
+  el.label.textContent='Not listening';
+  el.hero.dataset.sev='info';
+  el.bar.style.width='0';
+  el.conf.textContent='0%';
+  el.top.textContent='';
+  el.why.innerHTML='Click <b>Start listening</b> and allow the microphone, or try the <b>Guided demo</b>.';
+  [...el.pipe.children].forEach(x=>x.classList.remove('on'));
+  fr.fill(0); draw();
+}
+
+function loop(){
+  if(!S.run) return;
+  an.getByteFrequencyData(fr); draw();
+  if(!S.warned && performance.now()-S.t0>4500 && S.maxLevel<1e-8){
+    S.warned=true;
+    el.why.textContent='No microphone signal detected. Please allow mic permission in the browser address bar and make sure a microphone is connected.';
+    toast('No microphone signal – check browser permission','critical');
+  }
+  requestAnimationFrame(loop);
+}
+
+async function start(){
+  if(S.run) return;
+  if(S.demo) endDemo();
+  try{
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio:{ echoCancellation:false, noiseSuppression:false, autoGainControl:false, channelCount:1 }
+    });
+    S.st=stream;
+    stream.getAudioTracks().forEach(t=>{ t.enabled=true; });
+
+    S.ctx = new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});
+    if(S.ctx.state==='suspended') await S.ctx.resume();
+
+    const sr=S.ctx.sampleRate;
+    const src=S.ctx.createMediaStreamSource(stream);
+
+    an=S.ctx.createAnalyser();
+    an.fftSize=2048; an.smoothingTimeConstant=0.4;
+    an.minDecibels=-100; an.maxDecibels=-18;
+
+    fr=new Uint8Array(an.frequencyBinCount);
+    binHz=sr/an.fftSize;
+    nb=Math.min(fr.length, Math.floor(8000/binHz));
+
+    const sp=S.ctx.createScriptProcessor(4096,1,1);
+    const mute=S.ctx.createGain();
+    mute.gain.value=0.0001;
+
+    let acc=0,cnt=0,ph=0;
+    S.did++; S.buf=new Float32Array(16000); S.level=0; S.maxLevel=0; S.warned=false; S.t0=performance.now();
+
+    sp.onaudioprocess = e=>{
+      const d=e.inputBuffer.getChannelData(0);
+      let sq=0; const out=[];
+      for(let i=0;i<d.length;i++){
+        const v=d[i]; sq+=v*v; acc+=v; cnt++;
+        ph+=16000;
+        if(ph>=sr){ ph-=sr; out.push(acc/cnt); acc=0; cnt=0; }
+      }
+      S.level=sq/d.length;
+      if(S.level>S.maxLevel) S.maxLevel=S.level;
+      if(out.length){ S.buf.copyWithin(0,out.length); S.buf.set(out,S.buf.length-out.length); }
+    };
+
+    src.connect(an); src.connect(sp);
+    an.connect(mute); sp.connect(mute); mute.connect(S.ctx.destination);
+
+    S.run=true;
+    el.btn.textContent='Stop listening';
+    el.btn.classList.add('live');
+    requestAnimationFrame(loop);
+
+    clearInterval(S.iv);
+    S.iv=setInterval(classify,550);
+    classify();
+
+    el.why.textContent = S.model
+      ? 'Listening... speak or make a sound near the microphone.'
+      : 'Listening with simple analyzer. AI model is still loading...';
+    if(!S.model && !S.loading) loadYamnet();
+  }catch(e){
+    console.error(e);
+    let msg='Microphone error: '+(e.message||e.name);
+    if(e.name==='NotAllowedError'||e.name==='PermissionDeniedError')
+      msg='Microphone blocked. Click the lock/camera icon in the browser address bar and allow microphone access, then try again.';
+    else if(e.name==='NotFoundError')
+      msg='No microphone found. Please connect a microphone and try again.';
+    el.why.textContent=msg;
+    toast(msg,'critical');
+  }
+}
+
+function stop(){
+  S.run=false; clearInterval(S.iv);
+  if(S.st){ S.st.getTracks().forEach(t=>t.stop()); S.st=null; }
+  if(S.ctx){ try{S.ctx.close();}catch(_){} S.ctx=null; }
+  an=null; S.buf=new Float32Array(16000); S.last=null;
+  el.btn.textContent='Start listening';
+  el.btn.classList.remove('live');
+  resetView();
+}
+
+const DEMO=[
+  {label:'Silence',conf:0.93,top:[],pk:[8,6,8],why:'Step 1/6: Quiet room → Silence (INFO)'},
+  {label:'Speech',conf:0.79,top:[['Speech',0.79],['Conversation',0.12]],pk:[20,14,150],why:'Step 2/6: People talking → INFO'},
+  {label:'Doorbell',conf:0.84,top:[['Doorbell',0.84],['Bell',0.09]],pk:[45,5,200],why:'Step 3/6: Doorbell → NOTICE (yellow)'},
+  {label:'Dog bark',conf:0.87,top:[['Dog bark',0.87],['Bark',0.07]],pk:[30,12,190],why:'Step 4/6: Dog bark → NOTICE'},
+  {label:'Siren',conf:0.96,top:[['Siren',0.96],['Alarm',0.02]],pk:[60,4,255],why:'Step 5/6: Siren → CRITICAL (red flash)'},
+  {label:'Glass breaking',conf:0.91,top:[['Glass breaking',0.91],['Shatter',0.05]],pk:[110,55,200],why:'Step 6/6: Glass breaking → CRITICAL'}
+];
+
+function dloop(){
+  if(!S.demo) return;
+  const [c,w,a]=S.dm.pk;
+  for(let i=0;i<fr.length;i++)
+    fr[i]=Math.min(255, Math.random()*16 + a*Math.exp(-(((i-c)/w)**2))*(0.75+Math.random()*0.25));
+  draw(); requestAnimationFrame(dloop);
+}
+
+function endDemo(){
+  S.demo=false; S.did++;
+  el.demo.textContent='Guided demo';
+  setEngine(S.model?'YAMNet ready':(S.fail?'Simple analyzer (offline)':'idle'));
+  resetView();
+}
+
+async function demo(){
+  if(S.demo) return endDemo();
+  if(S.run) return toast('Press Stop listening first','notice');
+  const id=++S.did;
+  S.demo=true; S.cool={}; binHz=15.625; nb=512;
+  if(fr.length!==512) fr=new Uint8Array(512);
+  el.demo.textContent='Stop demo';
+  setEngine('Guided demo (simulated)');
+  for(const d of DEMO){
+    if(!S.demo||id!==S.did) return;
+    S.dm=d;
+    if(d===DEMO[0]) requestAnimationFrame(dloop);
+    pipe(); show(d.label,d.conf,d.top,d.why);
+    await sleep(4200);
+  }
+  if(id===S.did){ toast('Demo finished! Now try Start listening.','notice'); endDemo(); }
+}
+
+/* ---- Sound tester + audio file analyzer ---- */
+function synth(k){
+  const R=16000,N=R*4,x=new Float32Array(N),P=2*Math.PI; let ph=0;
+  for(let i=0;i<N;i++){
+    const t=i/R; let v=0;
+    if(k==='siren'){ ph+=P*(900+500*(0.5+0.5*Math.sin(P*0.4*t)))/R; v=0.6*Math.sin(ph)+0.2*Math.sin(2*ph); }
+    else if(k==='alarm'){ const m=t%1; if(m<0.15||(m>0.25&&m<0.4)||(m>0.5&&m<0.65)) v=0.7*Math.sin(P*3100*t); }
+    else if(k==='bell'){ const f=(t%2)<1?659:523, d=t%1; v=Math.exp(-4*d)*(0.6*Math.sin(P*f*t)+0.25*Math.sin(P*2*f*t)); }
+    else if(k==='knock'){ const m=t%1.2; for(const s of [0,.25,.5]){ const d=m-s; if(d>=0&&d<.15) v+=Math.exp(-d*40)*(0.7*Math.sin(P*150*d)+0.6*(Math.random()*2-1)); } }
+    else if(k==='glass'){ const m=t%2; if(m<.8) v=Math.exp(-m*9)*0.8*(Math.random()*2-1)*(m<.1?1:.3)+0.3*Math.exp(-(m%0.2)*25)*Math.sin(P*(3500+900*Math.floor(m/0.2))*t); }
+    else if(k==='dog'){ const m=t%1.3; for(const s of [0,.3,.6]){ const d=m-s; if(d>=0&&d<.2){ const a=P*(600*d-375*d*d); v+=Math.exp(-d*14)*Math.min(1,d*80)*(0.6*Math.sin(a)+0.3*Math.sin(2*a)+0.25*(Math.random()*2-1)); } } }
+    else if(k==='horn'){ if(t%1.5<.9) v=0.5*Math.sin(P*400*t)+0.4*Math.sin(P*500*t)+0.15*Math.sin(P*800*t); }
+    else if(k==='phone'){ const m=t%2; if(m<.8) v=0.4*(Math.sin(P*440*t)+Math.sin(P*480*t))*(0.6+0.4*Math.sin(P*20*t)); }
+    else if(k==='whistle'){ ph+=P*(1800+600*Math.sin(P*6*t))/R; if(t%1<.7) v=0.6*Math.sin(ph); }
+    else if(k==='clap'){ v=Math.exp(-(t%0.5)*60)*0.9*(Math.random()*2-1); }
+    else if(k==='speech'){ ph+=P*(110+20*Math.sin(P*3*t))/R; if(t%1.6<1.2){ for(let q=1;q<=8;q++) v+=Math.sin(q*ph)/Math.pow(q,0.7); v*=0.25*Math.max(0,0.4+0.6*Math.sin(P*3.5*t)); } }
+    else if(k==='cat'){ const m=t%2; if(m<.9){ const s=Math.sin(Math.PI*m/.9); ph+=P*(500+400*s)/R; v=Math.sqrt(s)*(0.5*Math.sin(ph)+0.3*Math.sin(2*ph)+0.2*Math.sin(3*ph)); } }
+    else if(k==='horse'){ const m=t%2.6; if(m<1.8){ ph+=P*(900-500*m/1.8+60*Math.sin(P*14*m))/R; v=Math.min(1,m*10)*Math.sqrt(1-m/1.8)*(0.45*Math.sin(ph)+0.3*Math.sin(2*ph)+0.2*Math.sin(3*ph)+0.1*(Math.random()*2-1)); } }
+    x[i]=Math.max(-1,Math.min(1,v));
+  }
+  return x;
+}
+function playClip(x){
+  try{ const c=new (window.AudioContext||window.webkitAudioContext)(); const b=c.createBuffer(1,x.length,16000);
+    b.copyToChannel(x,0); const s=c.createBufferSource(); s.buffer=b; s.connect(c.destination); s.start(); return c; }catch(e){ return null; }
+}
+function spec(w){
+  const t=tf.tidy(()=>tf.abs(tf.spectral.rfft(tf.tensor1d(w.slice(4000,6048)))));
+  const m=t.dataSync(); t.dispose(); let mx=1e-6;
+  for(let i=0;i<512;i++) mx=Math.max(mx,m[i]);
+  for(let i=0;i<512;i++) fr[i]=255*Math.pow(m[i]/mx,0.5);
+  draw();
+}
+async function runClip(x,name){
+  if(!S.model) return toast('AI model not loaded yet – see Model status','notice');
+  if(S.run) stop(); if(S.demo) endDemo();
+  const id=++S.did; S.cool={};
+  try{ S.pc&&S.pc.close(); }catch(_){} S.pc=playClip(x);
+  setEngine('Analyzing: '+name); binHz=7.8125; nb=512; if(fr.length!==512) fr=new Uint8Array(512);
+  for(let s=0; s<Math.max(1,x.length-15999); s+=8000){
+    if(id!==S.did) return;
+    const w=new Float32Array(16000); w.set(x.subarray(s,s+16000)); S.buf=w;
+    spec(w); pipe(); show(...await yam());
+    await sleep(500);
+  }
+  if(id===S.did) setEngine('YAMNet ready');
+}
+$$('[data-s]').forEach(b=>b.onclick=()=>runClip(synth(b.dataset.s),b.textContent.trim()));
+$('#retry').onclick=()=>{ S.fail=false; loadYamnet(); };
+$('#file').onchange=async e=>{
+  const f=e.target.files[0]; if(!f) return;
+  try{
+    const c=new (window.AudioContext||window.webkitAudioContext)({sampleRate:16000});
+    const b=await c.decodeAudioData(await f.arrayBuffer()); c.close();
+    runClip(b.getChannelData(0).slice(0,16000*60),f.name);
+  }catch(err){ toast('Could not read this audio file','critical'); }
+  e.target.value='';
+};
+
+el.btn.onclick = () => S.run ? stop() : start();
+el.demo.onclick = demo;
+$('#test').onclick = () => { S.cool={}; alertIt('Test: siren detected',0.99,'critical'); };
+$('#thr').oninput = e => { S.thr=+e.target.value; $('#thrv').textContent=Math.round(S.thr*100)+'%'; };
+$('#clr').onclick = () => { S.log=[]; render(); };
+$$('.tabs button').forEach(b=>{
+  b.onclick=()=>{
+    $$('.tabs button').forEach(x=>x.classList.toggle('on',x===b));
+    $$('.pane').forEach(p=>p.classList.toggle('show',p.id==='p-'+b.dataset.t));
+  };
+});
+addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.altKey||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+  const k=e.key.toLowerCase();
+  if(k==='s') el.btn.click();
+  else if(k==='d') el.demo.click();
+});
+
+/* ---- Live calculations ---- */
+const setT=(id,v)=>{ $(id).textContent=v; };
+setInterval(()=>{
+  const B=S.buf; let e=0,pk=0,z=0;
+  for(let i=0;i<B.length;i++){ const v=B[i],a=Math.abs(v); e+=v*v; if(a>pk) pk=a; if(i&&(v>0)!==(B[i-1]>0)) z++; }
+  const rms=Math.sqrt(e/B.length); let mi=0,mv=0,sw=0,sf=0;
+  for(let i=1;i<nb;i++){ const v=fr[i]||0; if(v>mv){ mv=v; mi=i; } sw+=v; sf+=v*i*binHz; }
+  setT('#s-db',rms>1e-5?Math.round(20*Math.log10(rms))+' dB':'– dB');
+  setT('#s-pk',Math.round(pk*100)+'%');
+  setT('#s-hz',mv>25?Math.round(mi*binHz)+' Hz':'– Hz');
+  setT('#s-ct',sw>0?Math.round(sf/sw)+' Hz':'– Hz');
+  setT('#s-zc',z+' /s');
+  setT('#s-ai',S.last?S.last[0].slice(0,22)+' '+Math.round(S.last[1]*100)+'%':'–');
+  setT('#s-ms',S.ms?S.ms+' ms · '+(S.cnt||0)+' runs':'–');
+},300);
+
+/* ---- Script timers ---- */
+const fmt=x=>Math.floor(x/60)+':'+String(x%60).padStart(2,'0');
+$$('.tm').forEach(b=>{
+  const s0=+b.dataset.sec, lab=b.textContent;
+  b.onclick=()=>{
+    if(b.iv){ clearInterval(b.iv); b.iv=null; b.textContent=lab; b.classList.remove('late'); return; }
+    let s=s0; b.textContent='⏱ '+fmt(s)+' left (click to reset)';
+    b.iv=setInterval(()=>{ s--; if(s<=0){ clearInterval(b.iv); b.textContent='⏰ Time up! (click to reset)'; b.classList.add('late'); } else b.textContent='⏱ '+fmt(s)+' left (click to reset)'; },1000);
+  };
+});
+
+/* ---- Test mode: 4 rounds ---- */
+const TG=[
+ {n:'Siren',e:'🚨',re:/siren|alarm|ambulance|police|emergency/i,k:'siren',tip:'Play a siren video near the mic'},
+ {n:'Dog bark',e:'🐕',re:/dog|bark|bowwow/i,k:'dog',tip:'Bark, or play a dog sound'},
+ {n:'Doorbell',e:'🔔',re:/bell|ding|chime/i,k:'bell',tip:'Play a doorbell sound'},
+ {n:'Knock',e:'🚪',re:/knock|door|thump|tap/i,k:'knock',tip:'Knock on the table'},
+ {n:'Clap',e:'👏',re:/clap|applause/i,k:'clap',tip:'Clap your hands'},
+ {n:'Speech',e:'🗣️',re:/speech|talk|conversation|voice|speak|narration|monologue/i,k:'speech',tip:'Say a full sentence'},
+ {n:'Cat meow',e:'🐈',re:/\bcat\b|meow|purr/i,k:'cat',tip:'Meow, or play a cat sound'},
+ {n:'Horse neigh',e:'🐴',re:/horse|neigh|whinny/i,k:'horse',tip:'Play a horse neigh'},
+ {n:'Car horn',e:'🚗',re:/horn|honk|vehicle|car/i,k:'horn',tip:'Play a car horn sound'},
+ {n:'Whistle',e:'😗',re:/whistl/i,k:'whistle',tip:'Whistle with your mouth'},
+ {n:'Phone ring',e:'📞',re:/phone|ring|telephone/i,k:'phone',tip:'Play a ringtone'},
+ {n:'Glass breaking',e:'🥂',re:/glass|shatter|break|smash/i,k:'glass',tip:'Play a glass-breaking sound'}];
+const T={on:false,id:0,cur:null,hit:null,heard:null,hist:[],mode:'live'};
+const esc=s=>String(s).replace(/[<>&]/g,'');
+function testHit(label,conf,top){
+  if(!T.on||!T.cur) return;
+  T.heard=[label,conf];
+  for(const [n,s] of (top&&top.length?top:[[label,conf]]))
+    if(T.cur.re.test(n)&&s>=0.15&&(!T.hit||s>T.hit[1])) T.hit=[n,s];
+}
+function trnd(msg,g){
+  $('#tr').innerHTML=`<div style="font-size:44px">${g.e}</div><b style="font-size:20px">${g.n}</b><div style="margin:4px 0">${msg}</div><small style="color:var(--mut)">${T.mode==='live'?g.tip:'The system plays this sound itself'}</small>`;
+}
+function thist(){
+  $('#th').innerHTML=T.hist.map(e=>`<div class="rs"><b>${esc(e.name)}: ${e.score}/4 – ${e.score>3?'Excellent 🏆':e.score>2?'Good 👍':e.score>1?'Fair':'Needs improvement'}</b><br>`+
+    e.res.map(r=>`${r.ok?'✅':'❌'} ${r.e} ${r.n}: ${r.ok?'detected as '+esc(r.got[0])+' '+Math.round(r.got[1]*100)+'%':'heard '+(r.got?esc(r.got[0]):'nothing')}`).join('<br>')+'</div>').join('')||'<span style="color:var(--mut)">No tests yet</span>';
+}
+function tfin(done){ T.on=false; T.cur=null; if(!done) $('#tr').textContent='Test stopped.'; if(T.mode==='live') stop(); }
+async function runTest(){
+  if(T.on) return;
+  T.mode=$('#tm').value; const name=$('#tn').value.trim()||('Tester '+(T.hist.length+1));
+  if(T.mode==='auto'&&!S.model){ $('#tr').textContent='AI model is not loaded yet. Wait for "YAMNet loaded" or use Live mic mode.'; return; }
+  if(S.demo) endDemo();
+  if(T.mode==='live'&&!S.run) await start();
+  if(T.mode==='live'&&!S.run){ $('#tr').textContent='Microphone not available. Use Auto mode.'; return; }
+  const id=++T.id; T.on=true; const res=[];
+  const pool=[...TG].sort(()=>Math.random()-.5).slice(0,4);
+  const ok=()=>T.on&&id===T.id&&(T.mode==='auto'||S.run);
+  for(let r=0;r<4;r++){
+    const g=pool[r]; T.cur=null; T.hit=null; T.heard=null;
+    for(let c=3;c>0;c--){ trnd(`Round ${r+1} of 4 – get ready: ${c}`,g); await sleep(1000); if(!ok()) return tfin(false); }
+    T.cur=g;
+    if(T.mode==='auto') await runClip(synth(g.k),'Test: '+g.n);
+    else for(let c=10;c>0&&!T.hit;c--){ trnd(`Round ${r+1} of 4 – make the sound now! ${c}s`,g); await sleep(1000); if(!ok()) return tfin(false); }
+    T.cur=null;
+    res.push({n:g.n,e:g.e,ok:!!T.hit,got:T.hit||T.heard});
+    trnd(T.hit?`✅ Detected as ${esc(T.hit[0])} (${Math.round(T.hit[1]*100)}%)`:'❌ Not detected',g);
+    await sleep(2200); if(!ok()) return tfin(false);
+  }
+  const score=res.filter(r=>r.ok).length; T.hist.unshift({name,score,res}); thist();
+  $('#tr').innerHTML=`<div style="font-size:44px">${score>3?'🏆':score>2?'👍':'🎯'}</div><b style="font-size:20px">${esc(name)}: ${score} / 4</b><div>Test finished. Details are in Results below. Next tester can start.</div>`;
+  tfin(true);
+}
+$('#tgo').onclick=runTest;
+$('#tx').onclick=()=>{ T.on=false; T.id++; };
+$('#tc').onclick=()=>{ T.hist=[]; thist(); };
+
+$('#fs').onclick=()=>{ const w=$('#v3'); if(document.fullscreenElement||document.webkitFullscreenElement) (document.exitFullscreen||document.webkitExitFullscreen).call(document); else (w.requestFullscreen||w.webkitRequestFullscreen).call(w); };
+function lib(){
+  const q=$('#lq').value.toLowerCase().trim(); $('#lc').textContent=S.names.length||521;
+  $('#ll').innerHTML=S.names.filter(n=>n.toLowerCase().includes(q)).slice(0,100).map(n=>`<span class="chip ${SEV(n)}" style="margin:2px;display:inline-block;text-transform:none">${n.replace(/[<>&]/g,'')}</span>`).join('')||'No match (list loads with the AI model)';
+}
+$('#lq').oninput=lib;
+(function(){
+  const c=$('#wv'),x=c.getContext('2d');
+  (function f(){
+    requestAnimationFrame(f);
+    const w=c.clientWidth,hh=c.clientHeight; if(!w) return;
+    if(c.width!==w||c.height!==hh){ c.width=w; c.height=hh; }
+    x.clearRect(0,0,w,hh);
+    const B=S.buf,N=4000,st=B.length-N; let pk=0;
+    for(let i=st;i<B.length;i++){ const a=Math.abs(B[i]); if(a>pk) pk=a; }
+    const g=pk>0.004?Math.min(20,0.9/pk):1;
+    x.strokeStyle='#2563eb'; x.lineWidth=1.6; x.beginPath();
+    for(let i=0;i<w;i++){ const y=hh/2-Math.max(-1,Math.min(1,B[st+Math.floor(i/w*N)]*g))*hh*.4; i?x.lineTo(i,y):x.moveTo(i,y); }
+    x.stroke();
+  })();
+})();
+/* ---- 3D sound landscape (three.js) ---- */
+(function(){
+  const wrap=$('#v3');
+  if(!window.THREE){ wrap.style.display='none'; return; }
+  try{
+    const cv=$('#cv3'), R=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});
+    const sc=new THREE.Scene(), cam=new THREE.PerspectiveCamera(55,2,.1,100);
+    const W=64,H=28, geo=new THREE.PlaneGeometry(12,7,W-1,H-1);
+    geo.setAttribute('color',new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count*3),3));
+    const mesh=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({vertexColors:true,wireframe:true}));
+    mesh.rotation.x=-1.15; sc.add(mesh);
+    const ring=new THREE.Mesh(new THREE.TorusGeometry(1,.05,8,64),new THREE.MeshBasicMaterial({color:0x60a5fa}));
+    ring.position.set(0,2.2,-2.5); sc.add(ring);
+    const hist=Array.from({length:H},()=>new Float32Array(W)), HUE={info:.58,notice:.11,critical:0};
+    let hue=.58,t=0,n=0,lv=0; const col=new THREE.Color();
+    sc.add(new THREE.AmbientLight(0xffffff,.85)); const dl=new THREE.DirectionalLight(0xffffff,.9); dl.position.set(3,6,8); sc.add(dl);
+    const MT=(c,o)=>new THREE.MeshLambertMaterial(Object.assign({color:c},o)), V=THREE.Vector2, DS={side:THREE.DoubleSide};
+    const add=(g,geo,c,x,y,z,o)=>{ const m=new THREE.Mesh(geo,MT(c,o)); m.position.set(x||0,y||0,z||0); g.add(m); return m; };
+    const B=(w,h,d)=>new THREE.BoxGeometry(w,h,d), Sp=r=>new THREE.SphereGeometry(r,16,12), Cy=(a,b,h)=>new THREE.CylinderGeometry(a,b,h,16), Co=(r,h)=>new THREE.ConeGeometry(r,h,12);
+    const lathe=p=>new THREE.LatheGeometry(p.map(q=>new V(q[0],q[1])),24);
+    const legs=(g,c,x,z,h,w)=>[[x,z],[-x,z],[x,-z],[-x,-z]].forEach(p=>add(g,B(w,h,w),c,p[0],h/2,p[1]));
+    const car=(g,col,bc)=>{ add(g,B(1.1,.4,2.4),col,0,.5,0); add(g,B(.95,.4,1.2),bc?0xffffff:0x93c5fd,0,.9,-.1);
+      [[.58,.8],[-.58,.8],[.58,-.8],[-.58,-.8]].forEach(p=>{ add(g,Cy(.28,.28,.2),0x111827,p[0],.28,p[1]).rotation.z=Math.PI/2; });
+      add(g,Sp(.1),0xfde047,.35,.55,1.2); add(g,Sp(.1),0xfde047,-.35,.55,1.2);
+      if(bc) g.userData.bl=[add(g,B(.25,.15,.25),0xef4444,.2,1.2,-.1),add(g,B(.25,.15,.25),0x3b82f6,-.2,1.2,-.1)]; };
+    const BUILD={
+     car:g=>car(g,0xdc2626,false), siren:g=>car(g,0xf8fafc,true),
+     dog:g=>{ add(g,B(.5,.45,1),0xb7791f,0,.6,0); add(g,B(.42,.4,.42),0xb7791f,0,.95,.6); add(g,B(.2,.15,.2),0x7c4a14,0,.88,.88);
+       add(g,Sp(.05),0x111111,.1,1.02,.82); add(g,Sp(.05),0x111111,-.1,1.02,.82); add(g,B(.1,.25,.08),0x7c4a14,.2,1.2,.55); add(g,B(.1,.25,.08),0x7c4a14,-.2,1.2,.55);
+       legs(g,0x9a6416,.18,.35,.4,.13); g.userData.tail=add(g,B(.08,.08,.5),0x9a6416,0,.85,-.7); g.userData.tail.rotation.x=.6; },
+     cat:g=>{ add(g,B(.35,.3,.7),0x9ca3af,0,.45,0); add(g,Sp(.25),0x9ca3af,0,.7,.45); add(g,Co(.08,.2),0x9ca3af,.13,.98,.45); add(g,Co(.08,.2),0x9ca3af,-.13,.98,.45);
+       add(g,Sp(.045),0x22c55e,.09,.75,.67); add(g,Sp(.045),0x22c55e,-.09,.75,.67); legs(g,0x9ca3af,.12,.25,.3,.09);
+       g.userData.tail=add(g,Cy(.04,.04,.6),0x9ca3af,0,.7,-.5); g.userData.tail.rotation.x=.8; },
+     horse:g=>{ add(g,B(.6,.7,1.6),0x8b4513,0,1.2,0); add(g,B(.3,.9,.3),0x8b4513,0,1.8,.85).rotation.x=-.5; add(g,B(.28,.3,.65),0x7a3b10,0,2.3,1.25).rotation.x=.4;
+       legs(g,0x6b3410,.22,.6,.9,.15); add(g,Cy(.05,.1,.9),0x1f1308,0,1.2,-.95).rotation.x=.3; add(g,B(.08,.6,.2),0x1f1308,0,2.0,.6); },
+     bell:g=>{ add(g,lathe([[0,.9],[.12,.85],[.28,.55],[.45,.15],[.55,0]]),0xfbbf24,0,.1,0,DS); add(g,Sp(.1),0xb45309,0,.05,0); },
+     door:g=>{ add(g,B(1.05,1.9,.06),0x451a03,0,.95,-.05); add(g,B(.9,1.8,.1),0x92400e,0,.95,0); add(g,Sp(.07),0xfbbf24,.3,.95,.08); },
+     phone:g=>{ add(g,B(.5,.9,.08),0x111827,0,.7,0); add(g,B(.42,.78,.02),0x38bdf8,0,.7,.05); },
+     glass:g=>{ add(g,lathe([[.3,0],[.04,.05],[.04,.6],[.35,.85],[.38,1.3]]),0x93c5fd,0,0,0,Object.assign({transparent:true,opacity:.65},DS)); },
+     person:g=>{ add(g,Cy(.25,.32,.9),0x2563eb,0,.75,0); add(g,Sp(.24),0xfcd9b6,0,1.45,0); add(g,Sp(.04),0x111111,.09,1.5,.21); add(g,Sp(.04),0x111111,-.09,1.5,.21); add(g,B(.12,.03,.02),0xdc2626,0,1.37,.23); },
+     clap:g=>{ g.userData.h=[add(g,B(.25,.55,.1),0xfcd9b6,-.3,.8,0),add(g,B(.25,.55,.1),0xfcd9b6,.3,.8,0)]; },
+     bird:g=>{ add(g,Sp(.3),0x3b82f6,0,.6,0).scale.z=1.3; add(g,Sp(.18),0x3b82f6,0,.95,.3); add(g,Co(.06,.2),0xf97316,0,.93,.55).rotation.x=Math.PI/2;
+       g.userData.w=[add(g,B(.6,.05,.3),0x1d4ed8,.45,.65,0),add(g,B(.6,.05,.3),0x1d4ed8,-.45,.65,0)]; },
+     alarm:g=>{ add(g,Cy(.5,.5,.18),0xf3f4f6,0,.9,0).rotation.x=Math.PI/2; g.userData.led=add(g,Sp(.09),0xef4444,0,.9,.12);
+       g.userData.fl=[add(g,Co(.3,.8),0xf97316,.5,.4,0),add(g,Co(.2,.6),0xfde047,.5,.3,.05)]; },
+     speaker:g=>{ add(g,B(.8,1.2,.5),0x1f2937,0,.8,0); [1.1,.6].forEach((y,i)=>{ add(g,Cy(i?.28:.14,i?.28:.14,.06),0x6b7280,0,y,.27).rotation.x=Math.PI/2; }); }
+    };
+    const BASE={dog:1.7,cat:1.7,horse:1.2,door:1.5};
+    const ACT=[[/siren|ambulance|police|emergency/i,'siren'],[/alarm|smoke|fire|buzzer/i,'alarm'],[/glass|shatter|breaking|smash/i,'glass'],[/horn|honk|vehicle|\bcar\b|bus|truck|motor|traffic|engine|rumble/i,'car'],[/dog|bark|bowwow|growl/i,'dog'],[/\bcat\b|meow|purr/i,'cat'],[/horse|neigh|whinny/i,'horse'],[/bell|ding|chime/i,'bell'],[/knock|door|slam|thump|impact/i,'door'],[/phone|ring/i,'phone'],[/scream|yell|shout|cry|speech|talk|conversation|voice|child|laugh|sing/i,'person'],[/clap|applause/i,'clap'],[/bird|chirp|tweet|crow|rooster|owl/i,'bird'],[/music|piano|guitar|drum|instrument/i,'speaker']];
+    const acts=[], vl=$('#v3l');
+    window.A3=label=>{
+      const now=performance.now(), key=(ACT.find(a=>a[0].test(label))||[])[1]; if(!key) return;
+      const cur=acts.find(x=>x.key===key&&!x.leave); if(cur){ cur.last=now; return; }
+      acts.forEach(x=>{ if(!x.leave) x.leave=now; });
+      const g=new THREE.Group(); BUILD[key](g);
+      g.userData.base=BASE[key]||1.6; g.userData.hop=/dog|cat|horse|person|bird/.test(key); g.userData.pulse=/speaker|alarm/.test(key);
+      g.scale.setScalar(.001); sc.add(g); acts.push({g,key,t0:now,last:now,leave:0});
+      vl.textContent=icon(label)+' '+label+' · approaching';
+    };
+    (function frame(){
+      requestAnimationFrame(frame);
+      const w=wrap.clientWidth,hh=wrap.clientHeight;
+      if(cv.width!==Math.floor(w*devicePixelRatio)||cv.height!==Math.floor(hh*devicePixelRatio)){ R.setPixelRatio(devicePixelRatio); R.setSize(w,hh,false); cam.aspect=w/hh; cam.updateProjectionMatrix(); }
+      t+=0.016; n++;
+      hue+=((HUE[el.hero.dataset.sev]??.58)-hue)*0.08;
+      let sum=0;
+      if(n%3===0){
+        const row=hist.shift();
+        for(let c=0;c<W;c++){
+          const idx=Math.min(nb-1,Math.floor(Math.pow(c/W,1.55)*nb*0.9));
+          const v=(fr[idx]||0)/255; sum+=v;
+          row[c]=Math.min(1,v*(0.88+0.12*Math.sin(t*9+c))+0.03*(1+Math.sin(c*.35+t*2)))*Math.pow(Math.sin(Math.PI*c/(W-1)),.5);
+        }
+        hist.push(row); lv=sum/W;
+        const pos=geo.attributes.position, cl=geo.attributes.color;
+        for(let r=0;r<H;r++) for(let c=0;c<W;c++){
+          const i=r*W+c, v=hist[r][c];
+          pos.setZ(i,v*2.4);
+          col.setHSL(hue,.95,(.25+v*.5)*(.35+.65*r/H)+.05); cl.setXYZ(i,col.r,col.g,col.b);
+        }
+        pos.needsUpdate=true; cl.needsUpdate=true;
+      }
+      ring.scale.setScalar(1+lv*4+0.05*Math.sin(t*3)); ring.rotation.x+=.01; ring.rotation.y+=.015;
+      ring.material.color.setHSL(hue,.9,.6);
+      cam.position.set(Math.sin(t*.25)*3,4.6,10.5); cam.lookAt(0,0.3,-1);
+      const now=performance.now();
+      for(let i=acts.length-1;i>=0;i--){
+        const a=acts[i],g=a.g,u=g.userData,age=(now-a.t0)/1000;
+        if(!a.leave&&now-a.last>2600) a.leave=now;
+        const q=a.leave?(now-a.leave)/700:0;
+        if(q>=1){ sc.remove(g); g.traverse(o=>{ if(o.geometry) o.geometry.dispose(); }); acts.splice(i,1); if(!acts.length) vl.textContent=''; continue; }
+        const p=Math.min(1,age/2.6), ez=1-Math.pow(1-p,3);
+        g.scale.setScalar(Math.max(.001,(u.base||1)*(1-q))*(u.pulse?1+lv*.6:1));
+        g.position.set(Math.sin(age*.8)*.4,.7+(u.hop?Math.abs(Math.sin(age*5))*.12:0),-12+ez*16);
+        g.rotation.y=Math.sin(age*.9)*.3;
+        if(u.tail) u.tail.rotation.y=Math.sin(age*14)*.6;
+        if(u.bl){ const f=Math.floor(age*6)%2; u.bl[0].visible=!f; u.bl[1].visible=!!f; }
+        if(u.h) u.h.forEach((m,j)=>{ m.position.x=(j?1:-1)*(.08+.3*Math.abs(Math.sin(age*8))); });
+        if(u.w) u.w.forEach((m,j)=>{ m.rotation.z=(j?-1:1)*Math.sin(age*18)*.6; });
+        if(u.fl) u.fl.forEach((m,j)=>{ m.scale.y=.8+.4*Math.sin(age*20+j); });
+        if(u.led) u.led.visible=Math.floor(age*4)%2===0;
+        if(a.key==='bell') g.rotation.z=Math.sin(age*9)*.4;
+        if(a.key==='glass') g.rotation.z=Math.sin(age*25)*.08;
+        if(a.key==='phone') g.position.x+=Math.sin(age*50)*.03;
+        if(a.key==='door') g.position.x+=Math.sin(age*40)*.04*(Math.floor(age*3)%2);
+      }
+      R.render(sc,cam);
+    })();
+  }catch(e){ console.warn('3D disabled',e); wrap.style.display='none'; }
+})();
+
+resetView();
+setStatus('Model status: starting load...');
+loadYamnet();
+</script>
+</body>
+</html>
