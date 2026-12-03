@@ -271,6 +271,23 @@
   .vsec .vtxt ul b{color:var(--txt)}
   .vsec .vtxt .vbadge{display:inline-block;margin-top:12px;padding:5px 12px;border-radius:99px;font-size:12.5px;font-weight:700;color:var(--acc);background:#eff6ff;border:1px solid #bfdbfe}
   @media(max-width:860px){.vsec .card{grid-template-columns:1fr}}
+
+  /* ===== Animated explainer (works offline) ===== */
+  .exp .stage{position:relative;aspect-ratio:16/9;border-radius:14px;overflow:hidden;background:#050b2a;border:1px solid var(--edge);box-shadow:0 10px 30px rgba(30,64,175,.2)}
+  .exp canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+  .exp .cap{position:absolute;left:0;right:0;bottom:0;padding:34px 18px 14px;color:#fff;text-align:center;background:linear-gradient(0deg,rgba(3,7,23,.9),rgba(3,7,23,0));font-size:clamp(13px,1.6vw,18px);line-height:1.4;font-weight:600;transition:opacity .4s}
+  .exp .big{position:absolute;inset:0;display:grid;place-items:center;background:rgba(3,7,23,.45);cursor:pointer;transition:opacity .3s}
+  .exp .big.hide{opacity:0;pointer-events:none}
+  .exp .big span{width:76px;height:76px;border-radius:50%;background:#dc2626;color:#fff;display:grid;place-items:center;font-size:30px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+  .exp .ctl{display:flex;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap}
+  .exp .ctl button{border:none;background:var(--acc);color:#fff;font-weight:700;border-radius:10px;padding:8px 14px;cursor:pointer;font-size:14px}
+  .exp .ctl button.g{background:#e2e8f0;color:#0f172a}
+  .exp .ctl input[type=range]{flex:1;min-width:120px;accent-color:var(--acc)}
+  .exp .ctl .tl{font-size:13px;color:var(--mut);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .exp .ctl label{display:flex;flex-direction:row;align-items:center;gap:5px;font-size:13px;color:var(--mut);font-weight:600}
+  .exp .steps{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+  .exp .steps span{flex:1;min-width:90px;text-align:center;padding:6px 8px;border-radius:9px;font-size:12px;font-weight:700;color:var(--mut);background:#f1f5f9;border:1px solid var(--edge);transition:all .3s}
+  .exp .steps span.on{background:var(--acc);color:#fff;border-color:var(--acc)}
   </style>
 </head>
 <body>
@@ -440,6 +457,12 @@
   </div>
 </div></section>
 
+<section class="vsec exp" id="explainer"><div class="card" style="display:block">
+  <div class="vtxt" style="margin-bottom:12px"><h2>Animated explainer · about 1½ minutes</h2><h3>See how sound becomes an alert</h3></div>
+  <div class="stage" id="xs"><canvas id="xc" width="960" height="540"></canvas><div class="cap" id="xcap"></div><div class="big" id="xbig"><span>▶</span></div></div>
+  <div class="ctl"><button id="xp">▶ Play</button><button class="g" id="xr">↺ Restart</button><input type="range" id="xt" min="0" max="90" step="0.1" value="0"><span class="tl" id="xl">0:00 / 1:30</span><label><input type="checkbox" id="xv"> Voice</label></div>
+  <div class="steps" id="xst"><span>1 · Sounds</span><span>2 · Missed</span><span>3 · Listen</span><span>4 · Pitches</span><span>5 · AI</span><span>6 · Alert</span></div>
+</div></section>
 <footer>
   <div class="fcred">Prepared by <b>Rajesh Reddy</b></div>
   <div class="ftool">Tools used: <a href="https://glenai.in" target="_blank" rel="noopener">glenai.in</a> <i>·</i> <a href="https://www.google.com" target="_blank" rel="noopener">Google</a> <i>·</i> YAMNet + TensorFlow.js</div>
@@ -1447,6 +1470,85 @@ function rtHide(){ document.getElementById('rt').className=''; }
   /* load only when the section nears the screen, so the intro and AI model load stay fast */
   var sec=document.getElementById('watch');
   if('IntersectionObserver' in window){ var io=new IntersectionObserver(function(e){ if(e[0].isIntersecting){ io.disconnect(); boot(); } },{rootMargin:'400px'}); io.observe(sec); } else boot();
+})();
+</script>
+<script>
+(function(){
+  var cv=document.getElementById('xc'), g=cv.getContext('2d'), W=960, H=540, TOTAL=90;
+  var SC=[
+   {t:0, cap:'Every day, important sounds happen around us: sirens, alarms, doorbells.', say:'Every day, important sounds happen around us. Sirens, alarms and doorbells.'},
+   {t:15,cap:'But many people cannot hear them, so they can miss a warning.', say:'But many people cannot hear them, so they can miss a warning.'},
+   {t:30,cap:'Step 1 · Listen: the microphone turns air vibrations into numbers.', say:'Step one, listen. The microphone turns air vibrations into numbers.'},
+   {t:45,cap:'Step 2 · Split the sound into low, medium and high pitches.', say:'Step two. The sound is split into low, medium and high pitches.'},
+   {t:60,cap:'Step 3 · The AI compares the pattern with 521 sounds it has learned.', say:'Step three. The AI compares the pattern with five hundred and twenty one sounds it has learned.'},
+   {t:75,cap:'Step 4 · Alert: a flash, a message or a vibration. Now you can see sound!', say:'Step four, alert. A flash, a message, or a vibration. Now you can see sound.'}];
+  var T=0, playing=false, last=0, sceneNow=-1;
+  var $=function(i){return document.getElementById(i)};
+  function sceneOf(t){ var k=0; for(var i=0;i<SC.length;i++) if(t>=SC[i].t) k=i; return k; }
+  function rr(x,y,w,h,r){ g.beginPath(); g.moveTo(x+r,y); g.arcTo(x+w,y,x+w,y+h,r); g.arcTo(x+w,y+h,x,y+h,r); g.arcTo(x,y+h,x,y,r); g.arcTo(x,y,x+w,y,r); g.closePath(); }
+  function person(x,y,sc,hp){ g.fillStyle='#fde68a'; g.beginPath(); g.arc(x,y,34*sc,0,6.3); g.fill(); g.fillStyle='#38bdf8'; g.beginPath(); g.moveTo(x-60*sc,y+120*sc); g.quadraticCurveTo(x-60*sc,y+44*sc,x,y+44*sc); g.quadraticCurveTo(x+60*sc,y+44*sc,x+60*sc,y+120*sc); g.fill();
+    if(hp){ g.strokeStyle='#0f172a'; g.lineWidth=7*sc; g.beginPath(); g.arc(x,y-4*sc,38*sc,Math.PI,0); g.stroke(); g.fillStyle='#0f172a'; rr(x-46*sc,y-10*sc,12*sc,26*sc,6*sc); g.fill(); rr(x+34*sc,y-10*sc,12*sc,26*sc,6*sc); g.fill(); }
+    g.fillStyle='#0f172a'; g.beginPath(); g.arc(x-11*sc,y,3.5*sc,0,6.3); g.arc(x+11*sc,y,3.5*sc,0,6.3); g.fill(); }
+  function ambulance(x,y){ g.fillStyle='#fff'; rr(x,y,170,80,10); g.fill(); g.fillStyle='#f1f5f9'; g.beginPath(); g.moveTo(x+170,y+16); g.lineTo(x+212,y+16); g.lineTo(x+240,y+46); g.lineTo(x+240,y+80); g.lineTo(x+170,y+80); g.fill();
+    g.fillStyle='#7dd3fc'; g.fillRect(x+192,y+24,28,20); g.fillStyle='#dc2626'; g.fillRect(x,y+40,240,10); g.fillRect(x+70,y+10,10,34); g.fillRect(x+58,y+22,34,10);
+    g.fillStyle=(Math.floor(T*4)%2)?'#ef4444':'#3b82f6'; rr(x+68,y-14,44,14,6); g.fill();
+    g.fillStyle='#0f172a'; [x+48,x+196].forEach(function(cx){ g.beginPath(); g.arc(cx,y+84,19,0,6.3); g.fill(); g.strokeStyle='#cbd5e1'; g.lineWidth=5; g.stroke(); }); }
+  function rings(x,y,t,n,maxR,col){ for(var i=0;i<n;i++){ var p=((t*.45+i/n)%1); g.strokeStyle=col.replace('A',(1-p)*.7); g.lineWidth=3; g.beginPath(); g.arc(x,y,20+p*maxR,-1,1); g.stroke(); } }
+  function title(txt){ g.fillStyle='rgba(191,219,254,.9)'; g.font='700 20px system-ui,Segoe UI,sans-serif'; g.textAlign='left'; g.fillText(txt,28,40); }
+  function draw(){
+    var k=sceneOf(T), lt=T-SC[k].t, t=T;
+    var bg=g.createLinearGradient(0,0,W,H); bg.addColorStop(0,'#08104a'); bg.addColorStop(1,'#2a0d5c'); g.fillStyle=bg; g.fillRect(0,0,W,H);
+    g.textAlign='center';
+    if(k===0){ title('1 · Sounds around us');
+      g.fillStyle='#0f172a'; g.fillRect(0,400,W,140); g.fillStyle='rgba(255,255,255,.4)'; for(var i=0;i<8;i++) g.fillRect(((i*140-(t*60)%140)),462,70,6);
+      var ax=-260+(lt/15)*1000; rings(ax+250,300,t,3,170,'rgba(252,165,165,A)'); ambulance(ax,310);
+      person(790,300,1,true); g.fillStyle='rgba(255,255,255,.9)'; g.font='28px sans-serif'; g.fillText('♪ ♫',790,230); }
+    else if(k===1){ title('2 · A warning that is missed');
+      person(620,260,1.25,false); g.fillStyle='#fde68a'; g.beginPath(); g.arc(578,262,9,0,6.3); g.fill();
+      for(var i=0;i<4;i++){ var p=((t*.35+i/4)%1), x=60+p*420; g.strokeStyle='rgba(252,165,165,'+(1-p)*.8+')'; g.lineWidth=4; g.beginPath(); g.arc(x,270,40+p*22,-1,1); g.stroke(); }
+      g.font='700 88px sans-serif'; g.fillStyle='rgba(250,204,21,'+(.55+.4*Math.sin(t*3))+')'; g.fillText('?',720,210);
+      g.strokeStyle='#ef4444'; g.lineWidth=9; g.beginPath(); g.arc(578,262,32,0,6.3); g.moveTo(556,240); g.lineTo(600,284); g.stroke();
+      g.font='700 26px sans-serif'; g.fillStyle='#fff'; g.fillText('The siren passes… and nothing is noticed',W/2,440); }
+    else if(k===2){ title('3 · Listen: microphone → numbers');
+      g.fillStyle='#e2e8f0'; rr(120,180,60,110,30); g.fill(); g.strokeStyle='#e2e8f0'; g.lineWidth=8; g.beginPath(); g.arc(150,270,52,0,Math.PI); g.moveTo(150,322); g.lineTo(150,360); g.moveTo(112,362); g.lineTo(188,362); g.stroke();
+      rings(150,235,t,3,110,'rgba(147,197,253,A)');
+      g.strokeStyle='#38bdf8'; g.lineWidth=3; g.shadowColor='#38bdf8'; g.shadowBlur=12; g.beginPath(); for(var x=300;x<=900;x+=3){ var a=60*(.5+.5*Math.sin(t*1.5))*Math.sin((x-300)/18+t*7)+25*Math.sin((x-300)/7+t*9); var y=270+a*Math.sin(Math.PI*(x-300)/600+.3); x===300?g.moveTo(x,y):g.lineTo(x,y); } g.stroke(); g.shadowBlur=0;
+      g.font='600 22px monospace'; g.fillStyle='#bfdbfe'; g.textAlign='left'; var nums=''; for(var i=0;i<9;i++) nums+=((Math.sin(t*5+i)*.9).toFixed(2))+'  '; g.fillText(nums,300,420); g.textAlign='center';
+      g.font='700 22px sans-serif'; g.fillStyle='#fff'; g.fillText('16,000 numbers every second',600,470); }
+    else if(k===3){ title('4 · Pitches (low → high)');
+      var n=40, bw=(W-160)/n; for(var i=0;i<n;i++){ var f=i/n, env=Math.pow(1-f,1.2)*.75+.1, siren=Math.exp(-Math.pow((f-(.3+.15*Math.sin(t*1.2)))/.06,2)); var v=Math.min(1,env*(.35+.4*Math.abs(Math.sin(t*2+i*.5)))+siren*.8); var h=v*300;
+        var gr=g.createLinearGradient(0,440-h,0,440); gr.addColorStop(0,'hsl('+(210+f*80)+',95%,65%)'); gr.addColorStop(1,'hsla('+(210+f*80)+',95%,55%,.3)'); g.fillStyle=gr; rr(80+i*bw+2,440-h,bw-4,h,5); g.fill(); }
+      g.font='600 18px sans-serif'; g.fillStyle='#bfdbfe'; g.fillText('low pitch',120,475); g.fillText('high pitch',840,475); g.fillText('A siren has a strong band that moves up and down',W/2,95); }
+    else if(k===4){ title('5 · The AI recognises the sound');
+      var L=[[3,170],[5,250],[5,360],[3,470]], nodes=[]; L.forEach(function(l,li){ var a=[]; for(var j=0;j<l[0];j++) a.push([l[1]*1.0+0, 150+(j+.5)*(300/l[0])]); nodes.push(a); });
+      g.lineWidth=1.2; for(var li=0;li<3;li++) nodes[li].forEach(function(a,ai){ nodes[li+1].forEach(function(b,bi){ var pul=.5+.5*Math.sin(t*3-li*1.3+ai+bi); g.strokeStyle='rgba(96,165,250,'+(.15+.35*pul)+')'; g.beginPath(); g.moveTo(a[0],a[1]); g.lineTo(b[0],b[1]); g.stroke(); }); });
+      nodes.forEach(function(col,li){ col.forEach(function(nd,j){ var pul=.5+.5*Math.sin(t*3-li*1.3+j); g.fillStyle='rgba(34,211,238,'+(.45+.55*pul)+')'; g.beginPath(); g.arc(nd[0],nd[1],13,0,6.3); g.fill(); }); });
+      var pr=Math.min(1,lt/5), res=[['🚨 Siren',92,'#ef4444'],['🐕 Dog',5,'#f59e0b'],['🗣️ Speech',3,'#64748b']];
+      g.textAlign='left'; res.forEach(function(r,i){ var y=190+i*80; g.font='700 22px sans-serif'; g.fillStyle='#fff'; g.fillText(r[0],600,y); g.fillStyle='rgba(255,255,255,.15)'; rr(600,y+12,300,18,9); g.fill(); g.fillStyle=r[2]; rr(600,y+12,Math.max(8,300*r[1]/100*pr),18,9); g.fill(); g.font='700 18px sans-serif'; g.fillStyle='#e2e8f0'; g.fillText(Math.round(r[1]*pr)+'%',860,y); }); g.textAlign='center';
+      g.font='600 18px sans-serif'; g.fillStyle='#bfdbfe'; g.fillText('Best guess = highest confidence',750,105); }
+    else { title('6 · Alert you can see');
+      var fl=(Math.floor(t*3)%2)===0; if(fl){ g.fillStyle='rgba(239,68,68,.22)'; g.fillRect(0,0,W,H); }
+      var sh=Math.sin(t*30)*(fl?3:0); g.save(); g.translate(sh,0); g.fillStyle='#0f172a'; rr(360,70,240,400,34); g.fill(); g.strokeStyle='#64748b'; g.lineWidth=5; g.stroke();
+      g.fillStyle=fl?'#dc2626':'#b91c1c'; rr(380,170,200,150,16); g.fill(); g.font='56px sans-serif'; g.fillStyle='#fff'; g.fillText('🚨',480,235); g.font='700 24px sans-serif'; g.fillText('SIREN',480,282); g.font='600 15px sans-serif'; g.fillText('confidence 92%',480,306);
+      g.fillStyle='rgba(255,255,255,.15)'; rr(380,340,200,22,8); g.fill(); rr(380,372,200,22,8); g.fill(); g.restore();
+      g.font='700 22px sans-serif'; g.fillStyle='#fff'; g.fillText('💡 Flash',180,300); g.fillText('💬 Message',780,260); g.fillText('📳 Vibration',780,340); }
+  }
+  function fmt(x){ x=Math.floor(x); return Math.floor(x/60)+':'+('0'+x%60).slice(-2); }
+  function say(k){ if(!$('xv').checked||!('speechSynthesis' in window)) return; speechSynthesis.cancel(); var u=new SpeechSynthesisUtterance(SC[k].say); u.rate=.95; speechSynthesis.speak(u); }
+  function ui(){
+    var k=sceneOf(T); $('xt').value=T; $('xl').textContent=fmt(T)+' / '+fmt(TOTAL);
+    [].forEach.call($('xst').children,function(e,i){ e.classList.toggle('on',i===k); });
+    if(k!==sceneNow){ sceneNow=k; $('xcap').textContent=SC[k].cap; if(playing) say(k); }
+  }
+  function loop(now){ if(!playing) return; var dt=Math.min(.1,(now-last)/1000); last=now; T+=dt; if(T>=TOTAL){ T=TOTAL-.01; pause(); T=0; sceneNow=-1; ui(); draw(); $('xbig').classList.remove('hide'); return; } draw(); ui(); requestAnimationFrame(loop); }
+  function play(){ if(playing) return; playing=true; $('xp').textContent='❚❚ Pause'; $('xbig').classList.add('hide'); last=performance.now(); sceneNow=-1; requestAnimationFrame(loop); }
+  function pause(){ playing=false; $('xp').textContent='▶ Play'; if('speechSynthesis' in window) speechSynthesis.cancel(); }
+  $('xp').onclick=function(){ playing?pause():play(); };
+  $('xbig').onclick=play;
+  $('xr').onclick=function(){ T=0; sceneNow=-1; draw(); ui(); play(); };
+  $('xt').oninput=function(){ T=parseFloat(this.value); sceneNow=-1; draw(); ui(); };
+  $('xv').onchange=function(){ if(this.checked&&playing) say(sceneOf(T)); else if('speechSynthesis' in window) speechSynthesis.cancel(); };
+  draw(); ui();
 })();
 </script>
 </body>
