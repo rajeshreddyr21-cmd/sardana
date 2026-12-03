@@ -461,8 +461,7 @@
   <div class="vtxt" style="margin-bottom:12px"><h2>3D animated explainer · about 30 seconds</h2><h3>See how sound becomes an alert</h3></div>
   <div class="stage" id="xs"><canvas id="xc" width="960" height="540"></canvas><div class="cap" id="xcap"></div><div class="big" id="xbig"><span>▶</span></div></div>
   <div class="ctl"><button id="xp">▶ Play</button><button class="g" id="xr">↺ Restart</button><input type="range" id="xt" min="0" max="30" step="0.1" value="0"><span class="tl" id="xl">0:00 / 0:30</span><label><input type="checkbox" id="xv" checked> Voice</label></div>
-  <div class="steps" id="xst"><span>1 · Sounds</span><span>2 · Missed</span><span>3 · Listen</span><span>4 · Pitches</span><span>5 · AI</span><span>6 · Alert</span></div>
-</div></section>
+  </div></section>
 <footer>
   <div class="fcred">Prepared by <b>Rajesh Reddy</b></div>
   <div class="ftool">Tools used: <a href="https://glenai.in" target="_blank" rel="noopener">glenai.in</a> <i>·</i> <a href="https://www.google.com" target="_blank" rel="noopener">Google</a> <i>·</i> YAMNet + TensorFlow.js</div>
@@ -1675,7 +1674,7 @@ function rtHide(){ document.getElementById('rt').className=''; }
   function say(k){ if(!$('xv').checked||!('speechSynthesis' in window)) return; speechSynthesis.cancel(); var u=new SpeechSynthesisUtterance(SC[k].say); u.rate=1; speechSynthesis.speak(u); }
   function ui(){
     var k=sceneOf(T); $('xt').value=T; $('xl').textContent=fmt(T)+' / '+fmt(TOTAL);
-    [].forEach.call($('xst').children,function(e,i){ e.classList.toggle('on',i===k); });
+    
     if(k!==sceneNow){ sceneNow=k; $('xcap').textContent=SC[k].cap; if(playing) say(k); }
   }
   function loop(now){ if(!playing) return; var dt=Math.min(.1,(now-last)/1000); last=now; T+=dt; if(T>=TOTAL){ T=TOTAL-.01; draw(); pause(); T=0; sceneNow=-1; ui(); draw(); $('xbig').classList.remove('hide'); return; } draw(); ui(); requestAnimationFrame(loop); }
